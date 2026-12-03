@@ -63,18 +63,28 @@ function escolherVoz(){
 }
 if ('speechSynthesis' in window){ escolherVoz(); speechSynthesis.onvoiceschanged = escolherVoz; }
 
+let falando = false;
+function reiniciarMic(){
+  if (ouvindo && !falando && rec){ try{ rec.start(); }catch(_){} }
+}
+
 function responder(texto){
   falaEl.textContent = texto;
   if (silencioso || !('speechSynthesis' in window)) return;
+  falando = true;
+  try{ rec.stop(); }catch(_){}          // o Android não fala com o microfone aberto
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto);
   u.lang = 'pt-BR';
   if (voz) u.voice = voz;
-  u.pitch = 0.5;
+  u.pitch = 0.6;
   u.rate = 0.95;
+  u.volume = 1;
   u.onstart = () => esfera.classList.add('falando');
-  u.onend = u.onerror = () => esfera.classList.remove('falando');
-  speechSynthesis.speak(u);
+  const fim = () => { esfera.classList.remove('falando'); falando = false; setTimeout(reiniciarMic, 500); };
+  u.onend = fim;
+  u.onerror = e => { statusEl.textContent = 'Sem voz neste aparelho (' + e.error + ')'; fim(); };
+  setTimeout(() => speechSynthesis.speak(u), 200);
 }
 
 // ---------- Comandos ----------
@@ -122,7 +132,7 @@ function iniciar(){
   rec.onerror = e => { if (e.error === 'not-allowed'){ ouvindo = false; statusEl.textContent = 'Permita o microfone nas configurações do navegador.'; } };
   rec.onend = () => {
     esfera.classList.remove('ouvindo');
-    if (ouvindo){ try{ rec.start(); }catch(_){} }
+    if (ouvindo){ reiniciarMic(); }
     else { statusEl.textContent = 'Parado. Toque em Falar para voltar.'; micBtn.textContent = 'Falar'; }
   };
   rec.start();
@@ -130,7 +140,10 @@ function iniciar(){
 
 micBtn.onclick = () => {
   if (ouvindo){ ouvindo = false; rec.stop(); }
-  else iniciar();
+  else {
+    if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    iniciar();
+  }
 };
 </script>
 </body>
